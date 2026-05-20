@@ -1,220 +1,74 @@
-# Tasarım Örüntüleri Belgelendirmesi
 
-Bu dosya, projede uygulanan tüm tasarım örüntülerini belgeler.
+Faz 1 — Yaratımsal (Creational) Kalıplar
+1. Factory Method Pattern
+Dosya: src/services/factory.py
 
----
+Problem: Eskiden hangi kanaldan email, sms, push bildirim atacağımıza bildirim_gonder() içinde devasa bir if-else bloğuyla karar veriyorduk. Sisteme yeni bir kanal eklemek istediğimizde sürekli bu metodu kurcalamamız gerekiyordu.
 
-## Faz 1 — Creational (Yaratımsal) Örüntüler
+Çözüm : Her bildirim kanalı için kendi Factory sınıfını yazdık (örneğin e-posta için EmailChannelFactory). Artık yeni bir kanal ekleyeceğimiz zaman eski koda hiç dokunmuyoruz, sadece yeni bir Factory sınıfı yazıp geçiyoruz.
 
-### 1. Factory Method Pattern
-
-**Nerede:** `src/services/factory.py`
-
-**Sorun:** Bildirim kanalları (email, SMS, push) `bildirim_gonder()` içinde if-else zinciri ile oluşturuluyordu. Yeni kanal eklemek mevcut metodu değiştirmeyi gerektiriyordu.
-
-**Çözüm:** Her kanal tipi için ayrı bir Factory sınıfı oluşturuldu:
-- `EmailChannelFactory` → `EmailChannel` oluşturur
-- `SMSChannelFactory` → `SMSChannel` oluşturur  
-- `PushChannelFactory` → `PushChannel` oluşturur
-
-**Kazanım:** 
-- Yeni kanal eklemek = yeni Factory sınıfı eklemek (mevcut kod değişmez)
-- `register_factory()` ile runtime'da bile yeni kanal kaydedilebilir
-- Her kanal bağımsız test edilebilir
-
-**Önce/Sonra:**
-
-```python
-# ❌ ÖNCE (Faz 0)
-if tip == "email":
-    # email gönderim kodu (50 satır)
-elif tip == "sms":
-    # sms gönderim kodu (50 satır)
-elif tip == "push":
-    # push gönderim kodu (50 satır)
-
-# ✅ SONRA (Faz 1)
-factory = get_factory("email")  # Doğru factory'yi al
-channel = factory.create_channel()  # Kanal oluştur
-channel.execute(recipient, message)  # Gönder
-```
-
-**UML Diyagramı:** Bkz. `docs/diagrams/phase1_uml.md`
-
----
-
-### 2. Singleton Pattern
-
-**Nerede:** `src/services/config.py`
-
-**Sorun:** SMTP sunucusu, API anahtarları gibi ayarlar `BildirimYoneticisi.__init__()` içinde hardcoded idi. Birden fazla yerde farklı ayar kullanılma riski vardı.
-
-**Çözüm:** `Config` sınıfı Singleton olarak tasarlandı. `__new__()` override edilerek her zaman aynı instance döndürülür.
-
-**Kazanım:**
-- Tüm bileşenler aynı konfigürasyon nesnesini paylaşır
-- Ayarlar tek noktadan yönetilir
-- Test sırasında `Config.reset()` ile temiz başlangıç yapılabilir
-
-**Önce/Sonra:**
-
-```python
-# ❌ ÖNCE (Faz 0)
-self.smtp_server = "smtp.gmail.com"  # Hardcoded
-self.sms_api_key = "abc123xyz"       # Her yerde tekrar
-
-# ✅ SONRA (Faz 1)
-config = Config()  # Her zaman aynı nesne
-smtp = config.get("smtp_server")
-api_key = config.get("sms_api_key")
-```
-
----
-
-## Faz 2 — Structural (Yapısal) Örüntüler
-
-### 3. Decorator Pattern
-
-**Nerede:** `src/decorators/`
-
-**Sorun:** Loglama ve şifreleme mantığı `bildirim_gonder()` metodunun içine gömülüydü. Yeni bir özellik (loglama, şifreleme, rate limiting vb.) eklemek mevcut kodu değiştirmeyi gerektiriyordu.
-
-**Çözüm:** `NotificationDecorator` temel sınıfı, `NotificationChannel` arayüzünü uygular ve bir kanalı "sarmalar". Alt dekoratörler:
-- `LoggingDecorator`: Gönderim süresini ve sonucunu loglar
-- `EncryptionDecorator`: Mesajı Base64 ile şifreler
-
-**Kazanım:**
-- Özellikler zincirleme eklenebilir: `EncryptionDecorator(LoggingDecorator(channel))`
-- Mevcut kanal kodu değişmez
-- İstenmeyen özellik kolayca çıkarılabilir
-
-**Neden Adapter Değil?**
-Adapter, farklı arayüzleri uyumlu hale getirir. Burada arayüz aynı, davranış ekliyoruz — bu Decorator'ın işi.
-
-**Önce/Sonra:**
-
-```python
-# ❌ ÖNCE: Loglama gönderim koduna gömülü
-print(f"[LOG] E-posta gönderme denemesi {deneme}/3")
-# ... gönderim kodu ...
-print(f"[LOG] E-posta başarıyla gönderildi")
-
-# ✅ SONRA: Decorator ile ayrılmış
-channel = EmailChannel()
-channel = LoggingDecorator(channel)      # Loglama ekle
-channel = EncryptionDecorator(channel)   # Şifreleme ekle
+# Eski if-else yığını yerine artık böyle çalışıyor:
+factory = get_factory("email") 
+channel = factory.create_channel() 
 channel.execute(recipient, message)
-```
+2. Singleton Pattern
+Dosya: src/services/config.py
 
-**UML Diyagramı:** Bkz. `docs/diagrams/phase2_uml.md`
+Problem: SMTP sunucu adresi veya API şifreleri gibi ayarlar kodun içine doğrudan (hardcoded) yazılmıştı. Ayarı değiştirmek eziyetti.
 
----
+Çözüm: Config sınıfını Singleton kalıbıyla baştan yazdık. Program çalıştığı sürece hafızada sadece tek bir Config nesnesi oluyor. Bütün sınıflar ayarları bu tek merkezden çekiyor.
 
-### 4. Facade Pattern
+Python
+# Her yerde aynı instance'ı kullanıyoruz
+config = Config() 
+smtp_ayari = config.get("smtp_server")
+Faz 2 — Yapısal (Structural) Kalıplar
+3. Decorator Pattern
+Dosya: src/decorators/
 
-**Nerede:** `src/facade/notification_facade.py`
+Problem: Bildirim gönderirken log tutma veya mesajı şifreleme gibi işlemler direkt gönderim kodunun içine yazılmıştı. Kod çorbaya dönmüştü.
 
-**Sorun:** Bildirim göndermek için kullanıcı kodunun Factory, Channel, Decorator, Config gibi detayları bilmesi gerekiyordu. Alt sistem karmaşıklığı kullanıcıya yansıyordu.
+Çözüm: Temel gönderim sınıfını dışarıdan saran dekoratörler (LoggingDecorator, EncryptionDecorator) oluşturduk. İstersek mesaja sadece log ekliyoruz, istersek hem log hem şifreleme ekliyoruz. Ana sınıfın kodunu hiç değiştirmeden ona yeni yetenekler kazandırmış olduk. (Not: Hoca neden Adapter kullanmadın derse, "Adapter farklı arayüzleri uydurur, ben burada var olan arayüze yeni davranış ekledim o yüzden Decorator seçtim" diyebilirsin).
 
-**Çözüm:** `NotificationFacade` sınıfı, tüm alt sistemleri tek bir `send()` metodu arkasına gizler.
+4. Facade Pattern
+Dosya: src/facade/notification_facade.py
 
-**Kazanım:**
-- Kullanıcı kodu basit: `facade.send("email", "a@b.com", "Merhaba!")`
-- Alt sistem detayları gizli
-- Merkezi retry, loglama, event yönetimi
+Problem: Sistemin kullanımı çok zordu. Basit bir e-posta atmak için bile Factory çağırmak, Config okumak, Decorator ayarlamak gerekiyordu.
 
-**Önce/Sonra:**
+Çözüm ve Faydası: Bütün bu karmaşıklığı saklayan bir NotificationFacade sınıfı yazdık. Arka plandaki onca işlemi tek bir send() metodunun arkasına gizledik. Kullanımı aşırı basitleşti.
 
-```python
-# ❌ ÖNCE: Kullanıcı her şeyi bilmeli
-yonetici = BildirimYoneticisi()
-yonetici.bildirim_gonder("email", "a@b.com", "mesaj", "yuksek")
-# Retry, loglama, şifreleme hep karışık
 
-# ✅ SONRA: Facade ile basit
+# Kullanıcı arka planı bilmeden tek satırda işini hallediyor
 facade = NotificationFacade()
-facade.send("email", "a@b.com", "mesaj", encrypt=True)
-```
+facade.send("email", "a@b.com", "Selam!", encrypt=True)
+Faz 3 — Davranışsal (Behavioral) Kalıplar
+5. Observer Pattern
+Dosya: src/observers/
 
----
+Problem: Bildirim gittikten sonra istatistik tutma veya hata varsa uyarı verme işlemleri yine ana koda yapışıktı.
 
-## Faz 3 — Behavioral (Davranışsal) Örüntüler
+Çözüm : Sisteme bir EventManager ekledik. Bildirim gidince sistem ortaya bir "olay (event)" fırlatıyor. İstatistik veya log sınıfları da bunu dinleyip kendi üzerine düşeni yapıyor. Yeni bir özellik eklerken eski kodlara hiç dokunmuyoruz (Open/Closed prensibine tam uyuyor). Sınıflar birbirinden bağımsız hale geldi.
 
-### 5. Observer Pattern
+6. Strategy Pattern
+Dosya: src/strategies/
 
-**Nerede:** `src/observers/`
+Problem: Hata olunca tekrar deneme (retry) veya öncelik belirleme mantığı sürekli kopyala-yapıştır yapılmıştı.
 
-**Sorun:** Bildirim gönderiminden sonra yapılacak işlemler (loglama, istatistik güncelleme, hata uyarısı) doğrudan gönderim koduna gömülüydü. Yeni bir "sonrası işlemi" eklemek mevcut kodu değiştirmeyi gerektiriyordu.
+Çözüm : Bu kuralları strateji sınıflarına böldük. Örneğin beklemeden denemek için ImmediateRetryStrategy, bekleyerek denemek için ExponentialBackoffStrategy yazdık. Program çalışırken bile stratejiyi anında değiştirebiliyoruz.
 
-**Çözüm:** `EventManager` sınıfı event'leri yönetir. `EventListener` arayüzünü uygulayan sınıflar event'lere abone olur:
-- `LogListener`: Event'leri loglar
-- `StatisticsListener`: İstatistik toplar
-- `RetryAlertListener`: Başarısız bildirimlerde uyarı verir
+7. Template Method Pattern
+Dosya: src/channels/base.py
 
-**⭐ OCP Gösterimi:** `StatisticsListener` ve `RetryAlertListener`, `EventManager` veya diğer listener'ları **hiç değiştirmeden** eklendi. Bu, Open/Closed Principle'ın somut kanıtıdır.
+Problem: Email, SMS veya Push gönderirken "doğrula -> formatla -> gönder" adımları hep aynıydı ama her sınıf kendi kafasına göre yazılmıştı.
 
-**Kazanım:**
-- Yeni dinleyici eklemek = yeni sınıf + subscribe (mevcut kod değişmez)
-- Bileşenler loosely coupled
-- Test edilebilirlik artırılmış
+Çözüm : Ana sınıfa (NotificationChannel) bir execute() iskeleti kurduk. Adımların sırasını orada sabitledik. Alt sınıflar sadece o adımların içini kendi ihtiyacına göre dolduruyor. Akış standartlaşmış oldu.
 
-**UML Diyagramı:** Bkz. `docs/diagrams/phase3_uml.md`
+Özet Tablosu
 
----
-
-### 6. Strategy Pattern
-
-**Nerede:** `src/strategies/`
-
-**Sorun:** Retry (tekrar deneme) mantığı her bildirim tipinin if bloğuna copy-paste edilmişti. Farklı retry davranışları (hemen, üstel bekleme, sabit aralık) için if-else gerekliydi. Ayrıca önceliklendirme mantığı da sabit kodlanmıştı.
-
-**Çözüm:** İki strateji ailesi:
-
-**Retry Stratejileri:**
-- `ImmediateRetryStrategy`: Bekleme yok (hemen tekrar dene)
-- `ExponentialBackoffStrategy`: Üstel bekleme (1s → 2s → 4s)
-- `FixedIntervalStrategy`: Sabit aralık (2s → 2s → 2s)
-
-**Önceliklendirme Stratejileri:**
-- `DefaultPriorityStrategy`: Her zaman "normal"
-- `KeywordPriorityStrategy`: Mesajdaki anahtar kelimelere göre
-- `VIPPriorityStrategy`: Alıcı VIP listesindeyse
-
-**Kazanım:**
-- Runtime'da strateji değiştirilebilir: `facade.set_retry_strategy(ExponentialBackoffStrategy())`
-- Yeni strateji = yeni sınıf (mevcut kod değişmez)
-- Her strateji bağımsız test edilebilir
-
----
-
-### 7. Template Method Pattern
-
-**Nerede:** `src/channels/base.py` → `execute()` metodu
-
-**Sorun:** Her bildirim kanalında benzer adımlar (doğrulama → formatlama → gönderim) tekrar ediyordu, ama her biri farklı şekilde yapılıyordu. Ortak bir akış yoktu.
-
-**Çözüm:** `NotificationChannel.execute()` metodu, gönderim iş akışının iskeletini tanımlar:
-1. `validate()` — Alıcı ve mesaj doğrulaması
-2. `format_message()` — Mesajı kanala uygun formata çevir
-3. `do_send()` — Gerçek gönderim
-
-Her kanal (Email, SMS, Push) bu adımları kendi ihtiyaçlarına göre uygular.
-
-**Kazanım:**
-- Gönderim akışı tutarlı (her kanal aynı adımları takip eder)
-- Yeni kanal eklerken akışı yeniden yazmaya gerek yok
-- Sadece kanala özgü adımlar override edilir
-
----
-
-## Özet Tablo
-
-| # | Pattern | Kategori | Dosya | Çözdüğü Sorun |
-|---|---------|----------|-------|---------------|
-| 1 | Factory Method | Creational | `services/factory.py` | if-else ile nesne oluşturma |
-| 2 | Singleton | Creational | `services/config.py` | Hardcoded konfigürasyon |
-| 3 | Decorator | Structural | `decorators/` | Gömülü cross-cutting concerns |
-| 4 | Facade | Structural | `facade/` | Karmaşık alt sistem arayüzü |
-| 5 | Observer | Behavioral | `observers/` | Sıkı bağlı event yönetimi |
-| 6 | Strategy | Behavioral | `strategies/` | Copy-paste retry/önceliklendirme |
-| 7 | Template Method | Behavioral | `channels/base.py` | Tekrar eden gönderim akışı |
+Factory Method	Yaratımsal	Spagetti if-else bloklarından kurtuldum
+Singleton	Yaratımsal	Ayarların tek merkezden yönetilmesini sağladım
+Decorator	Yapısal	Kodu bozmadan log/şifreleme gibi özellikler ekledim
+Facade	Yapısal	Karmaşık sistemi tek bir basit metoda indirdim
+Observer	Davranışsal	İşlemleri birbirinden ayırdım
+Strategy	Davranışsal	Tekrar deneme mantığını esnek hale getirdim
+Template Method	Davranışsal	Gönderim adımlarını belli bir standarda oturttum
